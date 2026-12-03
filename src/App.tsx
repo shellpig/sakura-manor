@@ -304,6 +304,24 @@ export default function App() {
     [evaluateQuests, pushToast]
   );
 
+  const handleRotatePlacedItem = useCallback((instanceId: string) => {
+    cozyAudio.playTap();
+    setState((prev) => ({
+      ...prev,
+      placedItems: prev.placedItems.map((p) =>
+        p.instanceId === instanceId ? { ...p, rotation: (p.rotation + 1) % 4 } : p
+      ),
+    }));
+  }, []);
+
+  const handleRotatePreview = useCallback(() => {
+    cozyAudio.playTap();
+    setBuildConfig((prev) => ({
+      ...prev,
+      rotation: (prev.rotation + 1) % 4,
+    }));
+  }, []);
+
   const handleRemovePlacedItem = useCallback(
     (instanceId: string) => {
       cozyAudio.playTap();
@@ -337,11 +355,15 @@ export default function App() {
       setActiveModal({ kind: 'workbench' });
     },
     onPlaceItem: handlePlaceItem,
+    onRotatePlacedItem: handleRotatePlacedItem,
+    onRotatePreview: handleRotatePreview,
     onRemovePlacedItem: handleRemovePlacedItem,
   });
 
   engineCallbacksRef.current.onPortalClick = switchMap;
   engineCallbacksRef.current.onPlaceItem = handlePlaceItem;
+  engineCallbacksRef.current.onRotatePlacedItem = handleRotatePlacedItem;
+  engineCallbacksRef.current.onRotatePreview = handleRotatePreview;
   engineCallbacksRef.current.onRemovePlacedItem = handleRemovePlacedItem;
 
   // 5. Mount Three.js WebGL 2 Engine ONCE inside dedicated isolated ref container
@@ -354,6 +376,9 @@ export default function App() {
       onWorkbenchClick: () => engineCallbacksRef.current.onWorkbenchClick(),
       onPlaceItem: (itemId, gx, gz, rot) =>
         engineCallbacksRef.current.onPlaceItem(itemId, gx, gz, rot),
+      onRotatePlacedItem: (instId) =>
+        engineCallbacksRef.current.onRotatePlacedItem(instId),
+      onRotatePreview: () => engineCallbacksRef.current.onRotatePreview(),
       onRemovePlacedItem: (instId) =>
         engineCallbacksRef.current.onRemovePlacedItem(instId),
       onHudUpdate: (nextBubbles, nextNearby, nextRoomName) => {

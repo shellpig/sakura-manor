@@ -33,7 +33,7 @@ import { createProceduralTextures, type ProceduralTextures } from './textures';
 
 export interface BuildModeConfig {
   active: boolean;
-  mode: 'place' | 'remove';
+  mode: 'place' | 'rotate' | 'remove';
   selectedItemId: string | null;
   rotation: number; // 0..3
 }
@@ -43,6 +43,8 @@ export interface EngineCallbacks {
   onPortalClick: (targetMap: MapId, targetSpawn?: { x: number; z: number }) => void;
   onWorkbenchClick: () => void;
   onPlaceItem: (itemId: string, gridX: number, gridZ: number, rotation: number) => void;
+  onRotatePlacedItem: (instanceId: string) => void;
+  onRotatePreview: () => void;
   onRemovePlacedItem: (instanceId: string) => void;
   onHudUpdate: (
     bubbles: ProjectedBubble[],
@@ -395,13 +397,14 @@ export class EstateEngine {
       this.env.indoorB1Group
     );
 
-    // Build grids per map (hidden unless Build Mode is active; 78 / 52 = 1.5 = GRID_STEP)
-    const buildGridOutdoor = new THREE.GridHelper(78, 52, 0xe08294, 0xf2c6d0);
-    buildGridOutdoor.position.set(0, 0.06, 0.75);
+    // Build grids per map (ODD divisions at x=0,z=0 so cell borders sit at ±0.75, ±2.25...
+    // and every placed item at (gx * 1.5, gz * 1.5) sits dead-center inside its grid square!)
+    const buildGridOutdoor = new THREE.GridHelper(53 * GRID_STEP, 53, 0xe08294, 0xf2c6d0);
+    buildGridOutdoor.position.set(0, 0.06, 0);
     buildGridOutdoor.visible = false;
     this.env.outdoorGroup.add(buildGridOutdoor);
 
-    const buildGrid1f = new THREE.GridHelper(27, 18, 0xe08294, 0xdec4b0);
+    const buildGrid1f = new THREE.GridHelper(19 * GRID_STEP, 19, 0xe08294, 0xdec4b0);
     buildGrid1f.position.set(0, 0.06, 0);
     buildGrid1f.visible = false;
     this.env.indoor1fGroup.add(buildGrid1f);
@@ -602,7 +605,15 @@ export class EstateEngine {
       }
     }
     for (const item of state.placedItems) {
-      if (!this.placedMeshes.has(item.instanceId)) {
+      const existing = this.placedMeshes.get(item.instanceId);
+      if (existing) {
+        if (existing.data.rotation !== item.rotation) {
+          existing.group.rotation.y = (item.rotation * Math.PI) / 2;
+          existing.data = item;
+        }
+        continue;
+      }
+      {
         const meshGroup = createFurnitureModel(item.itemId);
         meshGroup.position.set(item.gridX * GRID_STEP, 0, item.gridZ * GRID_STEP);
         meshGroup.rotation.y = (item.rotation * Math.PI) / 2;
@@ -733,6 +744,21 @@ export class EstateEngine {
         });
       }
     });
+    // Crisp 1.44x1.44 ground cell footprint tile so exact grid snap is unmistakable
+    const cellTile = new THREE.Mesh(
+      new THREE.PlaneGeometry(GRID_STEP - 0.06, GRID_STEP - 0.06),
+      new THREE.MeshStandardMaterial({
+        color: '#86A377',
+        transparent: true,
+        opacity: 0.28,
+        roughness: 0.9,
+        depthWrite: false,
+      })
+    );
+    cellTile.rotation.x = -Math.PI / 2;
+    cellTile.position.y = 0.025;
+    g.add(cellTile);
+
     g.visible = false;
     this.scene.add(g);
     this.ghostGroup = g;
@@ -771,6 +797,7 @@ export class EstateEngine {
     dom.addEventListener('pointerdown', this.onPointerDown);
     dom.addEventListener('pointermove', this.onPointerMove);
     dom.addEventListener('pointerup', this.onPointerUp);
+    dom.addEventListener('contextmenu', this.onContextMenu);
     dom.addEventListener('wheel', this.onWheel, { passive: false });
     dom.addEventListener('webglcontextlost', this.onContextLost, false);
     dom.addEventListener('webglcontextrestored', this.onContextRestored, false);
@@ -845,6 +872,11 @@ export class EstateEngine {
       }
       return;
     }
+    if (this.buildConfig.active && (e.code === 'KeyR' || e.key.toLowerCase() === 'r')) {
+      e.preventDefault();
+      this.handleQuickRotateAtCursor();
+      return;
+    }
     if (e.code === 'KeyE' || e.code === 'Space') {
       if (!this.buildConfig.active) {
         this.triggerNearbyInteract();
@@ -868,11 +900,50 @@ export class EstateEngine {
     );
   };
 
-  private updateNDC(e: PointerEvent) {
+  private updateNDCFromClient(clientX: number, clientY: number) {
     const rect = this.renderer.domElement.getBoundingClientRect();
-    this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    this.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    this.pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
   }
+
+  private updateNDC(e: PointerEvent) {
+    this.updateNDCFromClient(e.clientX, e.clientY);
+  }
+
+  private raycastPlacedInstanceId(): string | null {
+    this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+    const group = this.placedGroupsByMap[this.activeMap];
+    const hits = this.raycaster.intersectObjects(group.children, true);
+    if (hits.length > 0) {
+      const instId = hits[0].object.userData?.placedInstanceId;
+      if (typeof instId === 'string' && instId) return instId;
+    }
+    return null;
+  }
+
+  private handleQuickRotateAtCursor() {
+    if (!this.buildConfig.active) return;
+    if (this.buildConfig.mode === 'place' && this.buildConfig.selectedItemId) {
+      const nextRot = (this.buildConfig.rotation + 1) % 4;
+      this.buildConfig = { ...this.buildConfig, rotation: nextRot };
+      if (this.ghostGroup) {
+        this.ghostGroup.rotation.y = (nextRot * Math.PI) / 2;
+      }
+      this.callbacks.onRotatePreview();
+      return;
+    }
+    const instId = this.raycastPlacedInstanceId();
+    if (instId) {
+      this.callbacks.onRotatePlacedItem(instId);
+    }
+  }
+
+  private onContextMenu = (e: MouseEvent) => {
+    if (!this.buildConfig.active) return;
+    e.preventDefault();
+    this.updateNDCFromClient(e.clientX, e.clientY);
+    this.handleQuickRotateAtCursor();
+  };
 
   private onPointerDown = (e: PointerEvent) => {
     // Keep keyboard focus reliably on the WebGL canvas after clicking ground
@@ -887,25 +958,30 @@ export class EstateEngine {
     this.lastHoverCheck = now;
     this.updateNDC(e);
 
-    if (this.buildConfig.active && this.buildConfig.mode === 'place' && this.ghostGroup) {
-      this.raycaster.setFromCamera(this.pointerNDC, this.camera);
-      if (this.raycaster.ray.intersectPlane(_groundPlane, _vec3A)) {
-        const gx = Math.round(_vec3A.x / GRID_STEP);
-        const gz = Math.round(_vec3A.z / GRID_STEP);
-        this.ghostGridX = gx;
-        this.ghostGridZ = gz;
-        this.ghostValid = this.isGridCellValid(gx, gz);
-        this.ghostGroup.position.set(gx * GRID_STEP, 0.04, gz * GRID_STEP);
-        this.ghostGroup.rotation.y = (this.buildConfig.rotation * Math.PI) / 2;
-        this.ghostGroup.visible = true;
-        const tint = this.ghostValid ? '#7FB676' : '#E06C7C';
-        this.ghostGroup.traverse((o) => {
-          if ((o as THREE.Mesh).isMesh) {
-            ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).color.set(tint);
-          }
-        });
+    if (this.buildConfig.active) {
+      if (this.buildConfig.mode === 'place' && this.ghostGroup) {
+        this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+        if (this.raycaster.ray.intersectPlane(_groundPlane, _vec3A)) {
+          const gx = Math.round(_vec3A.x / GRID_STEP);
+          const gz = Math.round(_vec3A.z / GRID_STEP);
+          this.ghostGridX = gx;
+          this.ghostGridZ = gz;
+          this.ghostValid = this.isGridCellValid(gx, gz);
+          this.ghostGroup.position.set(gx * GRID_STEP, 0.04, gz * GRID_STEP);
+          this.ghostGroup.rotation.y = (this.buildConfig.rotation * Math.PI) / 2;
+          this.ghostGroup.visible = true;
+          const tint = this.ghostValid ? '#7FB676' : '#E06C7C';
+          this.ghostGroup.traverse((o) => {
+            if ((o as THREE.Mesh).isMesh) {
+              ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).color.set(tint);
+            }
+          });
+        }
+        this.renderer.domElement.style.cursor = this.ghostValid ? 'pointer' : 'not-allowed';
+        return;
       }
-      this.renderer.domElement.style.cursor = this.ghostValid ? 'pointer' : 'not-allowed';
+      const hoveredPlaced = this.raycastPlacedInstanceId();
+      this.renderer.domElement.style.cursor = hoveredPlaced ? 'pointer' : 'default';
       return;
     }
 
@@ -926,16 +1002,20 @@ export class EstateEngine {
     this.updateNDC(e);
     this.raycaster.setFromCamera(this.pointerNDC, this.camera);
 
-    // 1. Build mode placement / removal
+    // 1. Build mode placement / rotation / removal
     if (this.buildConfig.active) {
       if (this.buildConfig.mode === 'remove') {
-        const group = this.placedGroupsByMap[this.activeMap];
-        const hits = this.raycaster.intersectObjects(group.children, true);
-        if (hits.length > 0) {
-          const instId = hits[0].object.userData?.placedInstanceId;
-          if (instId) {
-            this.callbacks.onRemovePlacedItem(instId);
-          }
+        const instId = this.raycastPlacedInstanceId();
+        if (instId) {
+          this.callbacks.onRemovePlacedItem(instId);
+        }
+        return;
+      }
+
+      if (this.buildConfig.mode === 'rotate') {
+        const instId = this.raycastPlacedInstanceId();
+        if (instId) {
+          this.callbacks.onRotatePlacedItem(instId);
         }
         return;
       }
@@ -952,6 +1032,12 @@ export class EstateEngine {
               this.buildConfig.rotation
             );
           }
+        }
+      } else {
+        // When no new item is selected in place mode, clicking any placed item directly rotates it 90°!
+        const instId = this.raycastPlacedInstanceId();
+        if (instId) {
+          this.callbacks.onRotatePlacedItem(instId);
         }
       }
       return;
@@ -1838,6 +1924,7 @@ export class EstateEngine {
     dom.removeEventListener('pointerdown', this.onPointerDown);
     dom.removeEventListener('pointermove', this.onPointerMove);
     dom.removeEventListener('pointerup', this.onPointerUp);
+    dom.removeEventListener('contextmenu', this.onContextMenu);
     dom.removeEventListener('wheel', this.onWheel);
     dom.removeEventListener('webglcontextlost', this.onContextLost);
     dom.removeEventListener('webglcontextrestored', this.onContextRestored);

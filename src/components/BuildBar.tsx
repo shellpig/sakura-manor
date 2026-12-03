@@ -34,8 +34,15 @@ export function BuildBar({
           <span className="font-display text-sm font-bold text-[#4A3B36] truncate">
             {activeMap === 'outdoor' ? '戶外建造擺設模式' : '莊園大宅裝潢模式'}
           </span>
-          <span className="text-xs text-[#7C6861] hidden sm:inline">
-            · {config.mode === 'place' ? '點擊綠色格點放置' : '點擊已擺放物件收回包包'}
+          <span className="text-xs text-[#7C6861] hidden sm:inline truncate">
+            ·{' '}
+            {config.mode === 'remove'
+              ? '點擊場上物件收回包包'
+              : config.mode === 'rotate'
+                ? '點擊已擺放的物件順時針旋轉 90°'
+                : config.selectedItemId
+                  ? '左鍵放置 · 右鍵或按 R 原地旋轉 90°'
+                  : '點擊場上擺設直接旋轉，或選下方物件放置'}
           </span>
         </div>
 
@@ -44,7 +51,24 @@ export function BuildBar({
             onClick={() =>
               onChangeConfig({
                 ...config,
-                mode: config.mode === 'place' ? 'remove' : 'place',
+                mode: config.mode === 'rotate' ? 'place' : 'rotate',
+              })
+            }
+            className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              config.mode === 'rotate'
+                ? 'bg-[#E08294] text-white'
+                : 'bg-[#F4EAE0] text-[#5C4942] hover:bg-[#EADBD0]'
+            }`}
+          >
+            <RotateCw size={13} />
+            {config.mode === 'rotate' ? '旋轉模式中' : '旋轉物件'}
+          </button>
+
+          <button
+            onClick={() =>
+              onChangeConfig({
+                ...config,
+                mode: config.mode === 'remove' ? 'place' : 'remove',
               })
             }
             className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
@@ -57,7 +81,7 @@ export function BuildBar({
             {config.mode === 'remove' ? '收回模式中' : '收回物件'}
           </button>
 
-          {config.mode === 'place' && (
+          {config.mode === 'place' && config.selectedItemId && (
             <button
               onClick={() =>
                 onChangeConfig({
@@ -65,9 +89,10 @@ export function BuildBar({
                   rotation: (config.rotation + 1) % 4,
                 })
               }
+              title="放置中可直接按右鍵或鍵盤 R 旋轉"
               className="px-3 py-1.5 min-h-[36px] rounded-xl bg-[#F4EAE0] hover:bg-[#EADBD0] text-[#5C4942] text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RotateCw size={13} /> 旋轉 90°
+              <RotateCw size={13} /> 旋轉 (R/右鍵)
             </button>
           )}
 
