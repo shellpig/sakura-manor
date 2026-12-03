@@ -194,6 +194,7 @@ export class EstateEngine {
   private isSoftwareGl: boolean;
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
+  private environmentTarget: THREE.WebGLRenderTarget | null = null;
   private camera: THREE.OrthographicCamera;
   private textures: ProceduralTextures;
   private env: EnvironmentHandles;
@@ -321,10 +322,8 @@ export class EstateEngine {
     // Linear fog starting past the expanded 4x garden so foreground stays crisp
     this.scene.fog = new THREE.Fog(initBg.getHex(), 56, 108);
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.rebuildEnvironment();
     this.scene.environmentIntensity = 0.28;
-    pmrem.dispose();
 
     // 45-degree Orthographic Camera
     const aspect =
@@ -809,12 +808,28 @@ export class EstateEngine {
 
   private onContextLost = (e: Event) => {
     e.preventDefault();
+    this.environmentTarget?.dispose();
+    this.environmentTarget = null;
+    this.scene.environment = null;
     this.callbacks.onContextLost?.(true);
   };
 
   private onContextRestored = () => {
+    this.rebuildEnvironment();
     this.callbacks.onContextLost?.(false);
   };
+
+  private rebuildEnvironment() {
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const room = new RoomEnvironment();
+    try {
+      this.environmentTarget = pmrem.fromScene(room, 0.04);
+      this.scene.environment = this.environmentTarget.texture;
+    } finally {
+      room.dispose();
+      pmrem.dispose();
+    }
+  }
 
   private onResize = () => {
     const w = this.container.clientWidth || window.innerWidth;
@@ -1932,6 +1947,7 @@ export class EstateEngine {
     this.clearGhost();
     this.textures.dispose();
     this.heartGeo.dispose();
+    this.environmentTarget?.dispose();
     this.renderer.dispose();
     if (dom.parentElement === this.container) {
       this.container.removeChild(dom);
