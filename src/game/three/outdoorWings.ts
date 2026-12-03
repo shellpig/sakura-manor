@@ -854,9 +854,9 @@ export function buildOutdoorWings(
   const yukimiCoords: [number, number, boolean][] = [
     [-21.2, 0.4, true],
     [-25.4, 3.8, true],
-    [-31.2, 4.1, false],
+    [-31.2, 4.1, true],
     [-30.8, -5.6, true],
-    [-35.8, -4.5, false],
+    [-35.8, -4.5, true],
     [-35.4, 5.2, true],
   ];
   for (const [lx, lz, hasPt] of yukimiCoords) {
@@ -1542,7 +1542,7 @@ export function buildOutdoorWings(
     [24.5, 0.9, true],
     [29.8, 0.9, true],
     [35.2, 3.6, true],
-    [27.5, -10.2, false],
+    [27.5, -10.2, true],
   ];
   for (const [lx, lz, hasPt] of eastLampCoords) {
     const sl = new THREE.Group();

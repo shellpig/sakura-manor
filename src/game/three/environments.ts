@@ -389,7 +389,7 @@ export function buildEnvironments(textures: ProceduralTextures): EnvironmentHand
     [-8.5, 1.2, true],
     [8.5, 1.2, true],
     [-2.5, 9.2, true],
-    [2.5, 9.2, false],
+    [2.5, 9.2, true],
     [11.0, -9.6, true], // Beside workbench
   ];
   for (const [lx, lz, hasLight] of lampSpecs) {

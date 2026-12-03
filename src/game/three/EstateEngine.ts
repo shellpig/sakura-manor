@@ -94,20 +94,20 @@ const LIGHTING_PRESETS: Record<TimeOfDay, LightingPreset> = {
     playerAuraIntensity: 0.0,
   },
   noon: {
-    // Warm golden summer sunshine under a clear blue sky (distinct from coral sunset)
-    bg: '#B6DDF2',
-    keyColor: '#FFE394',
-    keyIntensity: 1.36,
-    keyOffset: [11, 26, 11],
-    hemiSky: '#A6D8FA',
-    hemiGround: '#7B9450',
-    hemiIntensity: 0.56,
-    rimColor: '#FFE196',
-    rimIntensity: 0.34,
-    envIntensity: 0.26,
-    exposure: 0.95,
+    // Blazing golden-yellow midday sunshine under a vivid clear blue sky
+    bg: '#6CC0F5',
+    keyColor: '#FFE173',
+    keyIntensity: 1.82,
+    keyOffset: [9, 28, 9],
+    hemiSky: '#78C6FF',
+    hemiGround: '#A5B85A',
+    hemiIntensity: 0.68,
+    rimColor: '#FFE784',
+    rimIntensity: 0.48,
+    envIntensity: 0.36,
+    exposure: 1.08,
     glowIntensity: 0.0,
-    windowColor: '#6696BD',
+    windowColor: '#4A9EE0',
     windowEmissiveIntensity: 0.0,
     nightLightIntensity: 0.0,
     playerAuraIntensity: 0.0,
@@ -1187,21 +1187,31 @@ export class EstateEngine {
       mat.metalness = THREE.MathUtils.lerp(mat.metalness, targetMetalness, alpha);
     }
 
-    // Interior windows look OUTSIDE: sunlit blue sky by day, sunset coral at dusk, deep starry midnight blue at night!
+    // Interior windows look OUTSIDE: sunlit vivid blue sky at noon, soft sky at morning, coral sunset, starry night
     const inWinColor =
       this.timeOfDay === 'night'
         ? '#141D3D'
         : this.timeOfDay === 'sunset'
           ? '#DF8462'
-          : '#93C8EC';
+          : this.timeOfDay === 'noon'
+            ? '#58B8F8'
+            : '#93C8EC';
     const inWinEmissive =
       this.timeOfDay === 'night'
         ? '#1E2E64'
         : this.timeOfDay === 'sunset'
           ? '#D86C4A'
-          : '#7AB8E8';
+          : this.timeOfDay === 'noon'
+            ? '#66C4FF'
+            : '#7AB8E8';
     const inWinEmissiveInt =
-      this.timeOfDay === 'night' ? 0.28 : this.timeOfDay === 'sunset' ? 0.48 : 0.35;
+      this.timeOfDay === 'night'
+        ? 0.28
+        : this.timeOfDay === 'sunset'
+          ? 0.48
+          : this.timeOfDay === 'noon'
+            ? 0.62
+            : 0.35;
     _colorB.set(inWinColor);
     _colorA.set(inWinEmissive);
     for (const mat of this.env.interiorWindowMaterials) {
