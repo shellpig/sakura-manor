@@ -163,11 +163,11 @@ export function GameHUD({
             <span className="font-semibold text-[#5C4942] whitespace-nowrap">
               {insideManor
                 ? `${getFloorLabel(state.activeMap)}（${currentRoomName}）`
-                : '戶外庭園'}
+                : currentRoomName || '戶外庭園'}
             </span>
             <span aria-hidden="true">·</span>
             <span className="tabular-nums whitespace-nowrap">
-              夥伴 {unlockedCount}/4
+              夥伴 {unlockedCount}/{ANIMAL_ORDER.length}
             </span>
             {insideManor && (
               <div className="flex items-center gap-1 ml-0.5 pl-2 border-l border-[#8A6C60]/20">
