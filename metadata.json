@@ -1,0 +1,6 @@
+{
+  "name": "粉櫻莊園物語 Sakura Manor",
+  "description": "45度等角3D粉彩治癒系莊園經營遊戲，收集可愛小動物夥伴、雙場景自由建造、手工製作、換裝與溫馨互動劇情。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
