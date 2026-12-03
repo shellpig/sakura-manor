@@ -6,6 +6,10 @@ import type {
   ItemDef,
   QuestDef,
 } from './types';
+import remiPortrait from '../assets/images/111_79ddab9f.png';
+import zilanPortrait from '../assets/images/222_754cac25.png';
+import xixiPortrait from '../assets/images/333_fd09adc4.png';
+import senyuPortrait from '../assets/images/444_3e15045f.png';
 import xingyuPortrait from '../assets/images/xingyu_starlight_owl_1796282365407.jpg';
 import taorongPortrait from '../assets/images/taorong_lop_rabbit_1796282361968.jpg';
 
@@ -562,7 +566,7 @@ export const ANIMALS: Record<AnimalId, AnimalDef> = {
     name: '雷米',
     title: '莊園元氣小電精靈',
     speciesLabel: '電氣小獸',
-    portraitUrl: '/assets/aistudio/111_79ddab9f.png',
+    portraitUrl: remiPortrait,
     themeColor: '#EBC574',
     accentColor: '#C2744B',
     personality: '活潑好奇、熱心帶路，開心時臉頰會冒出暖暖的小火花。',
@@ -769,7 +773,7 @@ export const ANIMALS: Record<AnimalId, AnimalDef> = {
     name: '紫嵐',
     title: '雲尾追花小狐',
     speciesLabel: '雲尾花狐',
-    portraitUrl: '/assets/aistudio/222_754cac25.png',
+    portraitUrl: zilanPortrait,
     themeColor: '#B996C0',
     accentColor: '#7EA5A2',
     personality: '夢幻隨性、愛笑又愛收集柔軟布料，尾巴蓬鬆得像一團晚霞雲。',
@@ -976,7 +980,7 @@ export const ANIMALS: Record<AnimalId, AnimalDef> = {
     name: '汐汐',
     title: '櫻海踏浪小海豹',
     speciesLabel: '櫻花海豹',
-    portraitUrl: '/assets/aistudio/333_fd09adc4.png',
+    portraitUrl: xixiPortrait,
     themeColor: '#8FB4C9',
     accentColor: '#E897A6',
     personality: '溫柔優雅、愛乾淨又喜歡戲水，說話輕聲細語帶著海風般的療癒感。',
@@ -1183,7 +1187,7 @@ export const ANIMALS: Record<AnimalId, AnimalDef> = {
     name: '森語',
     title: '花冠森林小鹿',
     speciesLabel: '森林花鹿',
-    portraitUrl: '/assets/aistudio/444_3e15045f.png',
+    portraitUrl: senyuPortrait,
     themeColor: '#9BB38C',
     accentColor: '#E897A6',
     personality: '沉穩博學、溫和細膩，喜愛植物圖鑑、原木家具與午後室內茶香。',
