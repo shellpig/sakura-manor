@@ -2818,23 +2818,23 @@ export function buildManorInterior(
 
         const stoneWallMat = new THREE.MeshStandardMaterial({
           map: textures.basementStoneMap,
-          color: '#5B5972',
-          roughness: 0.88,
+          color: '#C6C4DC',
+          roughness: 0.86,
         });
         const stoneFloorMat = new THREE.MeshStandardMaterial({
           map: textures.basementStoneMap,
-          color: '#46455B',
-          roughness: 0.74,
+          color: '#B2B0C8',
+          roughness: 0.72,
           metalness: 0.08,
         });
         const arcaneSlateFloorMat = new THREE.MeshStandardMaterial({
           map: textures.basementStoneMap,
-          color: '#343652',
+          color: '#8E94C4',
           roughness: 0.52,
           metalness: 0.16,
         });
         const stoneTrimMat = new THREE.MeshStandardMaterial({
-          color: '#6C6984',
+          color: '#7C7996',
           roughness: 0.78,
         });
         const crystalLavenderMat = new THREE.MeshStandardMaterial({
@@ -3122,17 +3122,17 @@ export function buildManorInterior(
           indoorB1Group.add(spire);
         }
 
-        // Atmospheric Subterranean Lighting on B1 (dramatic flickering torches + arcane crystal pools!)
-        const bTorch1 = new THREE.PointLight('#FF9840', 4.6, 11.0, 1.85);
+        // Atmospheric Subterranean Lighting on B1 (warm flickering torches + arcane crystal pools)
+        const bTorch1 = new THREE.PointLight('#FF9C46', 5.6, 13.5, 1.55);
         bTorch1.position.set(-8.6, 2.6, -4.4);
-        const bTorch2 = new THREE.PointLight('#FFA54C', 4.2, 10.5, 1.85);
+        const bTorch2 = new THREE.PointLight('#FFA852', 5.2, 13.0, 1.55);
         bTorch2.position.set(-2.2, 2.7, -5.6);
-        const bArcane1 = new THREE.PointLight('#9E82FF', 4.2, 9.8, 1.85);
-        bArcane1.position.set(-10.4, 2.1, 1.8);
-        const bArcane2 = new THREE.PointLight('#64D6FF', 5.2, 12.0, 1.8);
+        const bArcane1 = new THREE.PointLight('#A68CFF', 5.2, 12.5, 1.55);
+        bArcane1.position.set(-10.4, 2.2, 1.8);
+        const bArcane2 = new THREE.PointLight('#6CD8FF', 5.8, 14.0, 1.55);
         bArcane2.position.set(7.8, 2.8, -3.6);
-        const bChamberWarm = new THREE.PointLight('#9E82FF', 3.4, 9.0, 1.9);
-        bChamberWarm.position.set(1.6, 1.9, 0.2);
+        const bChamberWarm = new THREE.PointLight('#A68CFF', 4.6, 12.0, 1.55);
+        bChamberWarm.position.set(1.6, 2.0, 0.2);
         indoorB1Group.add(bTorch1, bTorch2, bArcane1, bArcane2, bChamberWarm);
         lightsB1.push(bTorch1, bTorch2, bArcane1, bArcane2, bChamberWarm);
         flickerLights.push(bTorch1, bTorch2);

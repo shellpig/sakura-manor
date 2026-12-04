@@ -1189,7 +1189,7 @@ export class EstateEngine {
     // Smoothly adapt IBL & exposure per floor and time of day
     const isIndoorNight = isIndoor && !isB1 && this.timeOfDay === 'night';
     const targetEnv = isB1
-      ? 0.04
+      ? 0.14
       : isIndoor
         ? this.timeOfDay === 'night'
           ? 0.03
@@ -1204,17 +1204,17 @@ export class EstateEngine {
     );
     this.renderer.toneMappingExposure = THREE.MathUtils.lerp(
       this.renderer.toneMappingExposure,
-      isB1 ? 0.94 : isIndoorNight ? 0.94 : preset.exposure,
+      isB1 ? 1.0 : isIndoorNight ? 0.94 : preset.exposure,
       alpha
     );
 
     _vec3A.set(...preset.keyOffset);
     this.curKeyOffset.lerp(_vec3A, alpha);
 
-    _colorB.set(isB1 ? '#6A78B8' : isIndoorNight ? '#5C76C8' : preset.keyColor);
+    _colorB.set(isB1 ? '#8C9AD8' : isIndoorNight ? '#5C76C8' : preset.keyColor);
     this.keyLight.color.lerp(_colorB, alpha);
     const targetKeyInt = isB1
-      ? 0.14
+      ? 0.34
       : isIndoor
         ? this.timeOfDay === 'night'
           ? 0.1
@@ -1224,12 +1224,12 @@ export class EstateEngine {
         : preset.keyIntensity;
     this.keyLight.intensity = THREE.MathUtils.lerp(this.keyLight.intensity, targetKeyInt, alpha);
 
-    _colorB.set(isB1 ? '#363C6E' : isIndoorNight ? '#1C244A' : preset.hemiSky);
+    _colorB.set(isB1 ? '#5A63A4' : isIndoorNight ? '#1C244A' : preset.hemiSky);
     this.hemiLight.color.lerp(_colorB, alpha);
-    _colorB.set(isB1 ? '#121020' : isIndoorNight ? '#0A0B14' : preset.hemiGround);
+    _colorB.set(isB1 ? '#2A2644' : isIndoorNight ? '#0A0B14' : preset.hemiGround);
     this.hemiLight.groundColor.lerp(_colorB, alpha);
     const targetHemiInt = isB1
-      ? 0.13
+      ? 0.36
       : isIndoor
         ? this.timeOfDay === 'night'
           ? 0.1
@@ -1239,11 +1239,11 @@ export class EstateEngine {
         : preset.hemiIntensity;
     this.hemiLight.intensity = THREE.MathUtils.lerp(this.hemiLight.intensity, targetHemiInt, alpha);
 
-    _colorB.set(isB1 ? '#7B6ED8' : preset.rimColor);
+    _colorB.set(isB1 ? '#8C80E8' : preset.rimColor);
     this.rimLight.color.lerp(_colorB, alpha);
     this.rimLight.intensity = THREE.MathUtils.lerp(
       this.rimLight.intensity,
-      isB1 ? 0.12 : isIndoorNight ? 0.08 : preset.rimIntensity,
+      isB1 ? 0.26 : isIndoorNight ? 0.08 : preset.rimIntensity,
       alpha
     );
 
@@ -1354,7 +1354,7 @@ export class EstateEngine {
       const pt = this.env.lightsB1[i];
       const scale = typeof pt.userData.lightScale === 'number' ? pt.userData.lightScale : 1;
       const isFlicker = this.env.flickerLights.includes(pt);
-      const baseInt = (isFlicker ? 4.8 * flicker : 4.6) * scale;
+      const baseInt = (isFlicker ? 5.6 * flicker : 5.2) * scale;
       pt.intensity = THREE.MathUtils.lerp(pt.intensity, isB1 ? baseInt : 0, alpha);
     }
     const hearthTarget =
@@ -1386,7 +1386,7 @@ export class EstateEngine {
       this.playerPos.z + 0.95
     );
     const auraTarget = isB1
-      ? 0.55
+      ? 1.85
       : this.activeMap === 'outdoor'
         ? preset.playerAuraIntensity * 1.15
         : preset.playerAuraIntensity * 0.16;
