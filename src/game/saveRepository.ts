@@ -58,6 +58,9 @@ function hydrateState(parsed: Partial<EstateSaveState>): EstateSaveState {
     placedItems: Array.isArray(parsed.placedItems)
       ? parsed.placedItems
       : base.placedItems,
+    hiddenPresetIds: Array.isArray(parsed.hiddenPresetIds)
+      ? parsed.hiddenPresetIds
+      : base.hiddenPresetIds,
     completedQuestIds: Array.isArray(parsed.completedQuestIds)
       ? parsed.completedQuestIds
       : base.completedQuestIds,

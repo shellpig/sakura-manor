@@ -156,6 +156,8 @@ export interface EnvironmentHandles {
   portalRings: THREE.Mesh[];
   interiorWindowMaterials: THREE.MeshStandardMaterial[];
   lampHaloMaterials: THREE.MeshBasicMaterial[];
+  presetObjects: Map<string, THREE.Object3D>;
+  presetObjectsByMap: Record<MapId, THREE.Object3D[]>;
 }
 
 function enableShadows(obj: THREE.Object3D) {
@@ -690,5 +692,7 @@ export function buildEnvironments(textures: ProceduralTextures): EnvironmentHand
     portalRings,
     interiorWindowMaterials: interior.interiorWindowMaterials,
     lampHaloMaterials: interior.lampHaloMaterials,
+    presetObjects: interior.presetObjects,
+    presetObjectsByMap: interior.presetObjectsByMap,
   };
 }

@@ -136,7 +136,70 @@ function addPorcelainTeaSet(
  * Commercial-grade procedural 3D furniture & outdoor facilities (20 handcrafted models)
  * with bottom-center pivots, layered joinery, botanicals, porcelain details, and dynamic night lights.
  */
+const presetFurnitureTemplates = new Map<string, THREE.Object3D>();
+
+export function registerPresetFurnitureTemplate(itemId: string, source: THREE.Object3D): void {
+  if (presetFurnitureTemplates.has(itemId)) return;
+  const clone = source.clone(true);
+  clone.position.set(0, 0, 0);
+  clone.rotation.set(0, 0, 0);
+  clone.visible = true;
+  clone.traverse((child) => {
+    if (child.userData) {
+      delete child.userData.presetId;
+    }
+  });
+  presetFurnitureTemplates.set(itemId, clone);
+}
+
+function clonePresetFurnitureTemplate(template: THREE.Object3D): THREE.Group {
+  const outer = new THREE.Group();
+  const inner = template.clone(true);
+  inner.position.set(0, 0, 0);
+  inner.rotation.set(0, 0, 0);
+  inner.visible = true;
+  inner.traverse((child) => {
+    if (child.userData) {
+      delete child.userData.presetId;
+    }
+    const mesh = child as THREE.Mesh;
+    if (mesh.isMesh) {
+      if (mesh.geometry) mesh.geometry = mesh.geometry.clone();
+      if (Array.isArray(mesh.material)) {
+        mesh.material = mesh.material.map((m) => m.clone());
+      } else if (mesh.material) {
+        mesh.material = mesh.material.clone();
+      }
+    }
+  });
+  inner.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const meshBox = new THREE.Box3();
+  inner.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (mesh.isMesh && mesh.geometry) {
+      mesh.geometry.computeBoundingBox();
+      if (mesh.geometry.boundingBox) {
+        meshBox.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+        box.union(meshBox);
+      }
+    }
+  });
+  if (!box.isEmpty()) {
+    const center = box.getCenter(new THREE.Vector3());
+    inner.position.set(-center.x, -box.min.y, -center.z);
+  }
+  outer.add(inner);
+  enableShadows(outer);
+  return outer;
+}
+
 export function createFurnitureModel(itemId: string): THREE.Group {
+  const presetTemplate = presetFurnitureTemplates.get(itemId);
+  if (presetTemplate) {
+    return clonePresetFurnitureTemplate(presetTemplate);
+  }
+
   const group = new THREE.Group();
 
   // Shared artisan pastel material palette

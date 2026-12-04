@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { MapId } from '../types';
-import { buildSakuraBlossom } from './furniture';
+import { buildSakuraBlossom, registerPresetFurnitureTemplate } from './furniture';
 import type { ProceduralTextures } from './textures';
 
 export interface PortalPoint {
@@ -26,6 +26,13 @@ interface BoxAABB {
   maxX: number;
   minZ: number;
   maxZ: number;
+  presetId?: string;
+}
+
+let activeHiddenPresetIds = new Set<string>();
+
+export function setHiddenPresetIds(ids: string[]): void {
+  activeHiddenPresetIds = new Set(ids);
 }
 
 export interface ManorInteriorHandles {
@@ -47,6 +54,8 @@ export interface ManorInteriorHandles {
   portalRings: THREE.Mesh[];
   interiorWindowMaterials: THREE.MeshStandardMaterial[];
   lampHaloMaterials: THREE.MeshBasicMaterial[];
+  presetObjects: Map<string, THREE.Object3D>;
+  presetObjectsByMap: Record<MapId, THREE.Object3D[]>;
 }
 
 // ============================================================================
@@ -71,11 +80,11 @@ const BRIDGES_1F: BoxAABB[] = [
 
 const OBSTACLES_1F: BoxAABB[] = [
   // Banquet table + chairs centerpiece in north Dining Hall
-  { minX: 7.7, maxX: 11.3, minZ: -5.7, maxZ: -1.5 },
+  { minX: 7.7, maxX: 11.3, minZ: -5.7, maxZ: -1.5, presetId: 'preset_1f_banquet' },
   // Buffet credenza against north Dining wall
-  { minX: 7.5, maxX: 11.5, minZ: -8.7, maxZ: -7.3 },
+  { minX: 7.5, maxX: 11.5, minZ: -8.7, maxZ: -7.3, presetId: 'preset_1f_buffet' },
   // Study desk (north-east of Study)
-  { minX: -8.7, maxX: -5.9, minZ: -8.5, maxZ: -6.1 },
+  { minX: -8.7, maxX: -5.9, minZ: -8.5, maxZ: -6.1, presetId: 'preset_1f_study_desk' },
   // Secret stairwell rim (NW Study)
   { minX: -12.8, maxX: -10.0, minZ: -8.5, maxZ: -6.2 },
   // Parlor fireplace & hearth (West wall)
@@ -87,17 +96,19 @@ const OBSTACLES_1F: BoxAABB[] = [
   // Dining Hall marble kitchen prep island & barstools
   { minX: 8.85, maxX: 11.55, minZ: 4.65, maxZ: 6.75 },
   // Parlor vintage vinyl record player console (West wall north of fireplace)
-  { minX: -13.3, maxX: -11.7, minZ: -0.25, maxZ: 1.55 },
+  { minX: -13.3, maxX: -11.7, minZ: -0.25, maxZ: 1.55, presetId: 'preset_1f_vinyl_console' },
   // Parlor North 2-seater loveseat (facing South toward coffee table)
-  { minX: -10.35, maxX: -8.35, minZ: 1.8, maxZ: 2.9 },
+  { minX: -10.35, maxX: -8.35, minZ: 1.8, maxZ: 2.9, presetId: 'preset_1f_parlor_loveseat' },
   // Parlor South 3-seater main sofa (facing North toward coffee table)
-  { minX: -10.65, maxX: -8.05, minZ: 6.7, maxZ: 7.85 },
-  // Parlor East-South plush reading armchair & side table (facing NW toward coffee table)
-  { minX: -7.75, maxX: -6.15, minZ: 5.55, maxZ: 7.85 },
+  { minX: -10.65, maxX: -8.05, minZ: 6.7, maxZ: 7.85, presetId: 'preset_1f_parlor_sofa' },
+  // Parlor East-South plush reading armchair (facing NW toward coffee table)
+  { minX: -7.5, maxX: -6.15, minZ: 5.55, maxZ: 6.9, presetId: 'preset_1f_parlor_chair' },
+  // Parlor side table & globe lamp
+  { minX: -7.85, maxX: -7.0, minZ: 7.0, maxZ: 7.9, presetId: 'preset_1f_parlor_sidetable' },
   // Parlor far-left corner standing floor lamp (SW window corner)
-  { minX: -12.95, maxX: -11.95, minZ: 7.55, maxZ: 8.45 },
+  { minX: -12.95, maxX: -11.95, minZ: 7.55, maxZ: 8.45, presetId: 'preset_1f_parlor_lamp' },
   // Parlor circular walnut & marble coffee table (center of rug)
-  { minX: -9.9, maxX: -8.4, minZ: 4.0, maxZ: 5.5 },
+  { minX: -9.9, maxX: -8.4, minZ: 4.0, maxZ: 5.5, presetId: 'preset_1f_parlor_coffee' },
 ];
 
 const ROOMS_2F: RoomRect[] = [
@@ -120,22 +131,29 @@ const BRIDGES_2F: BoxAABB[] = [
 ];
 
 const OBSTACLES_2F: BoxAABB[] = [
-  // Rose Guest Bed + nightstand
-  { minX: -12.4, maxX: -9.3, minZ: -7.9, maxZ: -4.8 },
-  // Botanical Guest Bed + desk
-  { minX: -5.7, maxX: -2.6, minZ: -7.9, maxZ: -4.8 },
-  // Azure Guest Bed + dresser
-  { minX: 1.0, maxX: 4.1, minZ: -7.9, maxZ: -4.8 },
-  // Master Royal Canopy Bed + twin nightstands
-  { minX: 7.8, maxX: 12.6, minZ: -7.9, maxZ: -4.1 },
+  // Rose Guest Bed & nightstand
+  { minX: -12.1, maxX: -9.9, minZ: -7.9, maxZ: -5.1, presetId: 'preset_2f_rose_bed' },
+  { minX: -10.1, maxX: -9.3, minZ: -7.6, maxZ: -6.8, presetId: 'preset_2f_rose_ns' },
+  // Botanical Guest Bed & nightstand
+  { minX: -5.4, maxX: -3.2, minZ: -7.9, maxZ: -5.1, presetId: 'preset_2f_botanical_bed' },
+  { minX: -3.4, maxX: -2.6, minZ: -7.6, maxZ: -6.8, presetId: 'preset_2f_botanical_ns' },
+  // Azure Guest Bed & nightstand
+  { minX: 1.3, maxX: 3.5, minZ: -7.9, maxZ: -5.1, presetId: 'preset_2f_azure_bed' },
+  { minX: 3.3, maxX: 4.1, minZ: -7.6, maxZ: -6.8, presetId: 'preset_2f_azure_ns' },
+  // Master Royal Canopy Bed & twin nightstands
+  { minX: 8.7, maxX: 11.6, minZ: -7.9, maxZ: -4.6, presetId: 'preset_2f_master_bed' },
+  { minX: 7.8, maxX: 8.6, minZ: -7.6, maxZ: -6.6, presetId: 'preset_2f_master_ns_l' },
+  { minX: 11.7, maxX: 12.6, minZ: -7.6, maxZ: -6.6, presetId: 'preset_2f_master_ns_r' },
   // Master Vanity Table (East wall)
-  { minX: 12.0, maxX: 13.9, minZ: -2.0, maxZ: 1.0 },
+  { minX: 12.0, maxX: 13.9, minZ: -2.0, maxZ: 1.0, presetId: 'preset_2f_master_vanity' },
   // Stairwell railing opening
   { minX: -5.7, maxX: -1.8, minZ: 2.85, maxZ: 4.4 },
   // Master Suite south-west velvet loveseat & standing floor lamp
-  { minX: 6.6, maxX: 8.45, minZ: 3.35, maxZ: 7.25 },
-  // Master Suite marble coffee table
-  { minX: 8.95, maxX: 10.45, minZ: 3.95, maxZ: 5.75 },
+  { minX: 6.6, maxX: 8.45, minZ: 3.35, maxZ: 6.15, presetId: 'preset_2f_master_sofa' },
+  { minX: 7.0, maxX: 7.9, minZ: 6.25, maxZ: 7.2, presetId: 'preset_2f_master_lamp' },
+  // Master Suite marble coffee table & ottoman
+  { minX: 8.95, maxX: 10.45, minZ: 3.95, maxZ: 5.75, presetId: 'preset_2f_master_table' },
+  { minX: 9.2, maxX: 10.2, minZ: 6.05, maxZ: 7.05, presetId: 'preset_2f_master_ottoman' },
 ];
 
 const ROOMS_B1: RoomRect[] = [
@@ -152,12 +170,17 @@ const OBSTACLES_B1: BoxAABB[] = [
   // Stone staircase ascending to 1F Study
   { minX: -11.5, maxX: -7.7, minZ: -7.2, maxZ: -4.85 },
   // Wine racks & oak casks along north wall
-  { minX: -6.5, maxX: 0.9, minZ: -7.2, maxZ: -5.0 },
+  { minX: -6.5, maxX: 0.9, minZ: -7.2, maxZ: -5.0, presetId: 'preset_b1_cellar' },
   // Alchemy & curio table along west wall
-  { minX: -12.4, maxX: -10.2, minZ: -1.0, maxZ: 4.6 },
+  { minX: -12.4, maxX: -10.2, minZ: -1.0, maxZ: 4.6, presetId: 'preset_b1_alchemy' },
   // Celestial Starlight Orrery pedestal in Secret Chamber
   { minX: 6.1, maxX: 9.5, minZ: -5.5, maxZ: -2.3 },
 ];
+
+function filterActiveObstacles(list: BoxAABB[]): BoxAABB[] {
+  if (activeHiddenPresetIds.size === 0) return list;
+  return list.filter((o) => !o.presetId || !activeHiddenPresetIds.has(o.presetId));
+}
 
 function getFloorNav(mapId: MapId): {
   rooms: RoomRect[];
@@ -165,12 +188,12 @@ function getFloorNav(mapId: MapId): {
   obstacles: BoxAABB[];
 } {
   if (mapId === 'indoor_2f') {
-    return { rooms: ROOMS_2F, bridges: BRIDGES_2F, obstacles: OBSTACLES_2F };
+    return { rooms: ROOMS_2F, bridges: BRIDGES_2F, obstacles: filterActiveObstacles(OBSTACLES_2F) };
   }
   if (mapId === 'indoor_b1') {
-    return { rooms: ROOMS_B1, bridges: BRIDGES_B1, obstacles: OBSTACLES_B1 };
+    return { rooms: ROOMS_B1, bridges: BRIDGES_B1, obstacles: filterActiveObstacles(OBSTACLES_B1) };
   }
-  return { rooms: ROOMS_1F, bridges: BRIDGES_1F, obstacles: OBSTACLES_1F };
+  return { rooms: ROOMS_1F, bridges: BRIDGES_1F, obstacles: filterActiveObstacles(OBSTACLES_1F) };
 }
 
 function insideBox(x: number, z: number, b: BoxAABB): boolean {
@@ -1274,7 +1297,8 @@ function buildMasterLoungeSet(
   creamLinenMat: THREE.Material,
   goldMat: THREE.Material,
   glowMat: THREE.Material,
-  haloMat: THREE.MeshBasicMaterial
+  haloMat: THREE.MeshBasicMaterial,
+  onPreset?: (presetId: string, itemId: string, obj: THREE.Object3D) => void
 ): THREE.Group {
   const g = new THREE.Group();
   const deepRoseMat = new THREE.MeshStandardMaterial({ color: '#B4566E', roughness: 0.85 });
@@ -1331,6 +1355,7 @@ function buildMasterLoungeSet(
     sofa.add(leg);
   }
   sofa.add(baseFrame, goldSkirt, backrest, backCrest, backTrim);
+  onPreset?.('preset_2f_master_sofa', 'preset_master_sofa', sofa);
   g.add(sofa);
 
   // --- 2) Oval Veined-Marble & Brass Coffee Table with Afternoon Tea Set (x = 9.7, z = 4.85) ---
@@ -1369,6 +1394,7 @@ function buildMasterLoungeSet(
   const budBlossom = buildSakuraBlossom('#F5A7BC', '#F5D57C', 0.48);
   budBlossom.position.set(0.16, 0.72, -0.32);
   table.add(tTop, tRim, tray, teapot, cup1, cup2, candle, flame, budBlossom);
+  onPreset?.('preset_2f_master_table', 'preset_master_table', table);
   g.add(table);
 
   // --- 3) Plush Round Velvet Tufted Ottoman (x = 9.7, z = 6.55) ---
@@ -1381,6 +1407,7 @@ function buildMasterLoungeSet(
   const otButton = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), goldMat);
   otButton.position.y = 0.45;
   ottoman.add(otBase, otBody, otButton);
+  onPreset?.('preset_2f_master_ottoman', 'preset_master_ottoman', ottoman);
   g.add(ottoman);
 
   // --- 4) Victorian Brass & Pleated-Silk Standing Floor Lamp (x = 7.45, z = 6.72) ---
@@ -1403,6 +1430,7 @@ function buildMasterLoungeSet(
   fFinial.position.y = 2.3;
   addLampHalo(floorLamp, 0, 2.02, 0, 0.62, haloMat);
   floorLamp.add(fBase, fCollar, fPole, fTray, fShade, fShadeRim, fFinial);
+  onPreset?.('preset_2f_master_lamp', 'preset_floor_lamp', floorLamp);
   g.add(floorLamp);
 
   return g;
@@ -1420,7 +1448,8 @@ function buildParlorSofaAndVinylSet(
   goldMat: THREE.Material,
   glowMat: THREE.Material,
   haloMat: THREE.MeshBasicMaterial,
-  orreryRings: THREE.Object3D[]
+  orreryRings: THREE.Object3D[],
+  onPreset?: (presetId: string, itemId: string, obj: THREE.Object3D) => void
 ): THREE.Group {
   const g = new THREE.Group();
 
@@ -1503,6 +1532,7 @@ function buildParlorSofaAndVinylSet(
     sofa.add(leg);
   }
   sofa.add(sBase, sBack, accentPillow, throwTop, throwBack);
+  onPreset?.('preset_1f_parlor_sofa', 'preset_parlor_sofa', sofa);
   g.add(sofa);
 
   // --- 2) Matching Cozy 2-Seater Loveseat Sofa (North of rug, facing SOUTH directly at coffee table & camera!) ---
@@ -1555,6 +1585,7 @@ function buildParlorSofaAndVinylSet(
     loveseat.add(leg);
   }
   loveseat.add(lBase, lBack, lPillow, lThrowTop, lThrowSide);
+  onPreset?.('preset_1f_parlor_loveseat', 'preset_parlor_loveseat', loveseat);
   g.add(loveseat);
 
   // --- 3) Plush Reading Armchair + Warm Globe Side Table (East-South of rug, facing NW directly at coffee table!) ---
@@ -1588,6 +1619,7 @@ function buildParlorSofaAndVinylSet(
     chair.add(leg);
   }
   chair.add(chBase, chSeat, chBack, chBlanket, chBlanketFold);
+  onPreset?.('preset_1f_parlor_chair', 'preset_parlor_chair', chair);
   g.add(chair);
 
   // Brass & Marble Side Table with Cozy Warm Globe Lamp tucked between the Main Sofa & Reading Armchair
@@ -1608,6 +1640,7 @@ function buildParlorSofaAndVinylSet(
   lampShade.position.y = 1.02;
   addLampHalo(sideTable, 0, 1.02, 0, 0.46, haloMat);
   sideTable.add(stTop, stRim, stStem, stBase, lampFoot, lampShade);
+  onPreset?.('preset_1f_parlor_sidetable', 'preset_parlor_sidetable', sideTable);
   g.add(sideTable);
 
   // --- 4) Tall Victorian Brass & Pleated-Silk Standing Floor Lamp in the Far-Left Corner (SW corner: -12.45, 8.0) ---
@@ -1630,6 +1663,7 @@ function buildParlorSofaAndVinylSet(
   clFinial.position.y = 2.36;
   addLampHalo(cornerLamp, 0, 2.08, 0, 0.62, haloMat);
   cornerLamp.add(clBase, clCollar, clPole, clTray, clShade, clShadeRim, clFinial);
+  onPreset?.('preset_1f_parlor_lamp', 'preset_floor_lamp', cornerLamp);
   g.add(cornerLamp);
 
   // --- 5) Carved Round Walnut & Marble Fireside Coffee Table (Exact Center of Conversation Circle: -9.15, 4.75) ---
@@ -1669,6 +1703,7 @@ function buildParlorSofaAndVinylSet(
   const ctFlower = buildSakuraBlossom('#F5A7BC', '#F5D57C', 0.5);
   ctFlower.position.set(0.22, 0.58, -0.26);
   coffeeTable.add(ctTop, ctRim, ctShelf, tray, mug1, mug2, book, ctCandle, ctFlame, ctFlower);
+  onPreset?.('preset_1f_parlor_coffee', 'preset_parlor_coffee', coffeeTable);
   g.add(coffeeTable);
 
   // --- 4) Vintage Walnut Hi-Fi Vinyl Record Player Console & Spinning 12" Vinyl! (x = -12.52, z = 0.72, facing +X!) ---
@@ -1785,6 +1820,7 @@ function buildParlorSofaAndVinylSet(
   npFlower.rotation.z = 0.2;
 
   vinylConsole.add(deckBase, deckTrim, vinylPlatter, armPivot, toneArm, cartridge, vuDial, hornNeck, hornBell, nowPlaying, npFlower);
+  onPreset?.('preset_1f_vinyl_console', 'preset_vinyl_console', vinylConsole);
   g.add(vinylConsole);
 
   return g;
@@ -1807,6 +1843,24 @@ export function buildManorInterior(
   const interactables1f: THREE.Object3D[] = [];
   const interactables2f: THREE.Object3D[] = [];
   const interactablesB1: THREE.Object3D[] = [];
+  const presetObjects = new Map<string, THREE.Object3D>();
+  const presetObjectsByMap: Record<MapId, THREE.Object3D[]> = {
+    outdoor: [],
+    indoor: [],
+    indoor_2f: [],
+    indoor_b1: [],
+  };
+  const registerPreset = (
+    mapId: MapId,
+    presetId: string,
+    itemId: string,
+    obj: THREE.Object3D
+  ) => {
+    obj.userData.presetId = presetId;
+    presetObjects.set(presetId, obj);
+    presetObjectsByMap[mapId].push(obj);
+    registerPresetFurnitureTemplate(itemId, obj);
+  };
   const lights1f: THREE.PointLight[] = [];
   const lights2f: THREE.PointLight[] = [];
   const lightsB1: THREE.PointLight[] = [];
@@ -2187,6 +2241,7 @@ export function buildManorInterior(
     const standPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.38, 10), brassGoldMat);
     standPole.position.set(0.85, 1.28, 0);
     buffet.add(bufBody, bufTop, teapot, cakeStand1, cakeStand2, standPole);
+    registerPreset('indoor', 'preset_1f_buffet', 'preset_buffet', buffet);
     indoor1fGroup.add(buffet);
 
     // Sculpted 6-seat European Banquet Table Set
@@ -2198,6 +2253,7 @@ export function buildManorInterior(
       warmLampMat
     );
     banquet.position.set(9.45, 0, -3.6);
+    registerPreset('indoor', 'preset_1f_banquet', 'preset_banquet_table', banquet);
     indoor1fGroup.add(banquet);
 
     // European Open Kitchen Range, Copper Cookware & Marble Pastry Prep Island (South Dining Wing!)
@@ -2277,7 +2333,8 @@ export function buildManorInterior(
       brassGoldMat,
       warmLampMat,
       warmHaloMat,
-      orreryRings
+      orreryRings,
+      (presetId, itemId, obj) => registerPreset('indoor', presetId, itemId, obj)
     );
     indoor1fGroup.add(parlorLounge);
 
@@ -2332,6 +2389,7 @@ export function buildManorInterior(
     globeArc.position.set(0.68, 1.28, -0.15);
     globeArc.rotation.z = -0.35;
     desk.add(deskTop, leatherInlay, lampBase, lampShade, globeStand, globeBall, globeArc);
+    registerPreset('indoor', 'preset_1f_study_desk', 'preset_study_desk', desk);
     indoor1fGroup.add(desk);
 
     // SECRET DESCENDING STONE STAIRCASE TO B1 (NW corner of Study, x = -11.4, z = -7.2)
@@ -2623,6 +2681,12 @@ export function buildManorInterior(
         // Guest Bed + Nightstand + Porcelain Lamp + Cozy Circular Rug
         const bed = buildGuestOrMasterBed(gSpec.kind, gSpec.wood, brassGoldMat);
         bed.position.set(gSpec.cx - 0.15, 0, -6.5);
+        registerPreset(
+          'indoor_2f',
+          `preset_2f_${gSpec.kind}_bed`,
+          `preset_${gSpec.kind}_bed`,
+          bed
+        );
         indoor2fGroup.add(bed);
 
         const ns = new THREE.Group();
@@ -2635,6 +2699,12 @@ export function buildManorInterior(
         lampB.position.y = 0.94;
         addLampHalo(ns, 0, 0.96, 0, 0.36, warmHaloMat);
         ns.add(nsBody, lampS, lampB);
+        registerPreset(
+          'indoor_2f',
+          `preset_2f_${gSpec.kind}_ns`,
+          gSpec.kind === 'botanical' ? 'preset_guest_ns_oak' : 'preset_guest_ns_ivory',
+          ns
+        );
         indoor2fGroup.add(ns);
 
         const rug = new THREE.Mesh(
@@ -2643,6 +2713,12 @@ export function buildManorInterior(
         );
         rug.position.set(gSpec.cx, 0.012, -3.5);
         rug.userData.noShadowCast = true;
+        registerPreset(
+          'indoor_2f',
+          `preset_2f_${gSpec.kind}_rug`,
+          `preset_${gSpec.kind}_rug`,
+          rug
+        );
         indoor2fGroup.add(rug);
       }
 
@@ -2663,6 +2739,7 @@ export function buildManorInterior(
       // Royal Four-Poster Canopy Bed + Twin Marble Nightstands + Crystal Lamps
       const masterBed = buildGuestOrMasterBed('master', trimIvoryMat, brassGoldMat);
       masterBed.position.set(10.15, 0, -6.3);
+      registerPreset('indoor_2f', 'preset_2f_master_bed', 'preset_master_bed', masterBed);
       indoor2fGroup.add(masterBed);
       for (const s of [-1, 1]) {
         const mNs = new THREE.Group();
@@ -2675,6 +2752,12 @@ export function buildManorInterior(
         globe.position.y = 0.98;
         addLampHalo(mNs, 0, 0.98, 0, 0.42, warmHaloMat);
         mNs.add(body, top, globe);
+        registerPreset(
+          'indoor_2f',
+          s < 0 ? 'preset_2f_master_ns_l' : 'preset_2f_master_ns_r',
+          'preset_master_ns',
+          mNs
+        );
         indoor2fGroup.add(mNs);
       }
 
@@ -2705,22 +2788,27 @@ export function buildManorInterior(
       vLampOrb.position.set(-0.74, 1.18, -0.08);
       addLampHalo(vanity, -0.74, 1.18, -0.08, 0.34, warmHaloMat);
       vanity.add(vTop, mirFrame, mirGlass, stool, vLampStem, vLampOrb);
+      registerPreset('indoor_2f', 'preset_2f_master_vanity', 'preset_master_vanity', vanity);
       indoor2fGroup.add(vanity);
 
       // Plush Master Suite Tapestry Medallion Rug framing the south-west sitting lounge!
+      const masterRugGroup = new THREE.Group();
+      masterRugGroup.position.set(9.65, 0, 4.7);
       const mRug = new THREE.Mesh(
         new THREE.CylinderGeometry(2.65, 2.7, 0.028, 36),
         new THREE.MeshStandardMaterial({ color: '#EBBAC6', roughness: 0.9 })
       );
-      mRug.position.set(9.65, 0.014, 4.7);
+      mRug.position.set(0, 0.014, 0);
       mRug.userData.noShadowCast = true;
       const mRugIn = new THREE.Mesh(
         new THREE.CylinderGeometry(2.15, 2.15, 0.032, 36),
         new THREE.MeshStandardMaterial({ color: '#FAF2EE', roughness: 0.9 })
       );
-      mRugIn.position.set(9.65, 0.016, 4.7);
+      mRugIn.position.set(0, 0.016, 0);
       mRugIn.userData.noShadowCast = true;
-      indoor2fGroup.add(mRug, mRugIn);
+      masterRugGroup.add(mRug, mRugIn);
+      registerPreset('indoor_2f', 'preset_2f_master_rug', 'preset_master_rug', masterRugGroup);
+      indoor2fGroup.add(masterRugGroup);
 
       // Master Suite Royal Sitting Lounge (Tufted Loveseat + Oval Tea Table + Ottoman + Standing Floor Lamp!)
       const masterLounge = buildMasterLoungeSet(
@@ -2729,7 +2817,8 @@ export function buildManorInterior(
         creamLinenMat,
         brassGoldMat,
         warmLampMat,
-        warmHaloMat
+        warmHaloMat,
+        (presetId, itemId, obj) => registerPreset('indoor_2f', presetId, itemId, obj)
       );
       indoor2fGroup.add(masterLounge);
 
@@ -3019,6 +3108,7 @@ export function buildManorInterior(
           barrel.add(cradle, drum, spigot);
           cellarArea.add(barrel);
         }
+        registerPreset('indoor_b1', 'preset_b1_cellar', 'preset_wine_cellar', cellarArea);
         indoorB1Group.add(cellarArea);
 
         // 3) Alchemy & Relic Research Table + Glowing Crystals + Antique Treasure Chest (West Wall)
@@ -3069,6 +3159,7 @@ export function buildManorInterior(
         clasp.position.set(0, 0.52, 0.38);
         chest.add(cBox, cLid, clasp);
         alchemyStation.add(aTop, chest);
+        registerPreset('indoor_b1', 'preset_b1_alchemy', 'preset_alchemy_table', alchemyStation);
         indoorB1Group.add(alchemyStation);
 
         // --- ROOM 2 (秘藏星象密室) HERO PROPS ---
@@ -3175,6 +3266,8 @@ export function buildManorInterior(
           portalRings,
           interiorWindowMaterials,
           lampHaloMaterials,
+          presetObjects,
+          presetObjectsByMap,
         };
       }
     }

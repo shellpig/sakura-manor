@@ -14,6 +14,7 @@ import {
   createInitialSaveState,
   getLevelForXp,
   ITEMS,
+  PRESET_FURNITURE,
   QUESTS,
 } from './game/catalog';
 import { defaultSaveRepository } from './game/saveRepository';
@@ -342,6 +343,93 @@ export default function App() {
     [pushToast]
   );
 
+  const handleRemovePresetItem = useCallback(
+    (presetId: string) => {
+      const def = PRESET_FURNITURE[presetId];
+      if (!def) return;
+      cozyAudio.playTap();
+      setState((prev) => {
+        if (prev.hiddenPresetIds.includes(presetId)) return prev;
+        return {
+          ...prev,
+          hiddenPresetIds: [...prev.hiddenPresetIds, presetId],
+          inventory: {
+            ...prev.inventory,
+            [def.itemId]: (prev.inventory[def.itemId] ?? 0) + 1,
+          },
+        };
+      });
+      pushToast(
+        `已收回「${def.name}」至包包`,
+        '可自由重新擺放，或點「恢復預設」放回原位'
+      );
+    },
+    [pushToast]
+  );
+
+  const handleRestorePresets = useCallback(
+    (presetIds: string[]) => {
+      if (presetIds.length === 0) return;
+      cozyAudio.playPlace();
+      setState((prev) => {
+        const nextHidden = new Set(prev.hiddenPresetIds);
+        const nextInventory = { ...prev.inventory };
+        const nextPlaced = [...prev.placedItems];
+        let restoredCount = 0;
+
+        for (const presetId of presetIds) {
+          if (!nextHidden.has(presetId)) continue;
+          const def = PRESET_FURNITURE[presetId];
+          if (!def) continue;
+          nextHidden.delete(presetId);
+          restoredCount += 1;
+
+          if ((nextInventory[def.itemId] ?? 0) > 0) {
+            nextInventory[def.itemId] -= 1;
+            if (nextInventory[def.itemId] <= 0) {
+              delete nextInventory[def.itemId];
+            }
+          } else {
+            // If player re-placed this preset furniture elsewhere, reclaim one matching placed copy
+            let matchIdx = -1;
+            for (let i = nextPlaced.length - 1; i >= 0; i--) {
+              if (nextPlaced[i].itemId === def.itemId && nextPlaced[i].mapId === def.mapId) {
+                matchIdx = i;
+                break;
+              }
+            }
+            if (matchIdx === -1) {
+              for (let i = nextPlaced.length - 1; i >= 0; i--) {
+                if (nextPlaced[i].itemId === def.itemId) {
+                  matchIdx = i;
+                  break;
+                }
+              }
+            }
+            if (matchIdx !== -1) {
+              nextPlaced.splice(matchIdx, 1);
+            }
+          }
+        }
+
+        if (restoredCount === 0) return prev;
+        return {
+          ...prev,
+          hiddenPresetIds: Array.from(nextHidden),
+          inventory: nextInventory,
+          placedItems: nextPlaced,
+        };
+      });
+      if (presetIds.length === 1) {
+        const name = PRESET_FURNITURE[presetIds[0]]?.name || '預設家具';
+        pushToast(`已恢復預設擺設：${name}`, '家具已回到原本位置', 'sage');
+      } else {
+        pushToast(`已恢復 ${presetIds.length} 件預設擺設`, '選取的家具已回到原本位置', 'sage');
+      }
+    },
+    [pushToast]
+  );
+
   const engineCallbacksRef = useRef({
     onAnimalClick: (animalId: AnimalId) => {
       cozyAudio.playTap();
@@ -358,6 +446,7 @@ export default function App() {
     onRotatePlacedItem: handleRotatePlacedItem,
     onRotatePreview: handleRotatePreview,
     onRemovePlacedItem: handleRemovePlacedItem,
+    onRemovePresetItem: handleRemovePresetItem,
   });
 
   engineCallbacksRef.current.onPortalClick = switchMap;
@@ -365,6 +454,7 @@ export default function App() {
   engineCallbacksRef.current.onRotatePlacedItem = handleRotatePlacedItem;
   engineCallbacksRef.current.onRotatePreview = handleRotatePreview;
   engineCallbacksRef.current.onRemovePlacedItem = handleRemovePlacedItem;
+  engineCallbacksRef.current.onRemovePresetItem = handleRemovePresetItem;
 
   // 5. Mount Three.js WebGL 2 Engine ONCE inside dedicated isolated ref container
   useEffect(() => {
@@ -381,6 +471,8 @@ export default function App() {
       onRotatePreview: () => engineCallbacksRef.current.onRotatePreview(),
       onRemovePlacedItem: (instId) =>
         engineCallbacksRef.current.onRemovePlacedItem(instId),
+      onRemovePresetItem: (presetId) =>
+        engineCallbacksRef.current.onRemovePresetItem(presetId),
       onHudUpdate: (nextBubbles, nextNearby, nextRoomName) => {
         setBubbles(nextBubbles);
         setNearby(nextNearby);
@@ -961,8 +1053,10 @@ export default function App() {
         <BuildBar
           activeMap={state.activeMap}
           inventory={state.inventory}
+          hiddenPresetIds={state.hiddenPresetIds}
           config={buildConfig}
           onChangeConfig={setBuildConfig}
+          onRestorePresets={handleRestorePresets}
           onOpenWorkbench={() => {
             setBuildConfig((prev) => ({ ...prev, active: false, selectedItemId: null }));
             setActiveModal({ kind: 'workbench' });

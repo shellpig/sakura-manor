@@ -176,6 +176,14 @@ export interface AccountDescriptor {
   email: string | null;
 }
 
+export interface PresetFurnitureDef {
+  id: string;
+  mapId: MapId;
+  roomName: string;
+  name: string;
+  itemId: string;
+}
+
 export interface EstateSaveState {
   schemaVersion: number;
   updatedAt: string;
@@ -188,6 +196,7 @@ export interface EstateSaveState {
   animals: Record<AnimalId, AnimalRuntimeState>;
   inventory: Record<string, number>;
   placedItems: PlacedItem[];
+  hiddenPresetIds: string[];
   completedQuestIds: string[];
   totalGiftsGiven: number;
   totalHarvests: number;

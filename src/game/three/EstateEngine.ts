@@ -21,6 +21,7 @@ import {
   getIndoorRoomName,
   getRandomIndoorWanderPoint,
   isIndoorBuildCellValid,
+  setHiddenPresetIds,
 } from './manorInterior';
 import {
   createAnimalModel,
@@ -46,6 +47,7 @@ export interface EngineCallbacks {
   onRotatePlacedItem: (instanceId: string) => void;
   onRotatePreview: () => void;
   onRemovePlacedItem: (instanceId: string) => void;
+  onRemovePresetItem: (presetId: string) => void;
   onHudUpdate: (
     bubbles: ProjectedBubble[],
     nearby: NearbyInteractable | null,
@@ -515,6 +517,14 @@ export class EstateEngine {
     this.env.indoor2fGroup.visible = this.activeMap === 'indoor_2f';
     this.env.indoorB1Group.visible = this.activeMap === 'indoor_b1';
 
+    // Sync removable preset interior furniture visibility & dynamic obstacles
+    const hiddenPresetIds = state.hiddenPresetIds ?? [];
+    setHiddenPresetIds(hiddenPresetIds);
+    const hiddenPresetSet = new Set(hiddenPresetIds);
+    for (const [presetId, obj] of this.env.presetObjects.entries()) {
+      obj.visible = !hiddenPresetSet.has(presetId);
+    }
+
     if (mapChanged) {
       const defaultSpawn: Record<MapId, { x: number; z: number }> = {
         outdoor: { x: 0, z: -4.2 },
@@ -588,7 +598,7 @@ export class EstateEngine {
             this.placedPointLights.delete(child as THREE.PointLight);
             this.flickerLights.delete(child as THREE.PointLight);
           }
-          if (child.userData?.spinBlade) {
+          if (child.userData?.spinBlade || child.userData?.spinAxis === 'y') {
             this.spinBlades.delete(child);
           }
           if ((child as THREE.Mesh).isMesh && child.userData?.nightGlow) {
@@ -629,7 +639,7 @@ export class EstateEngine {
               this.flickerLights.add(child as THREE.PointLight);
             }
           }
-          if (child.userData?.spinBlade) {
+          if (child.userData?.spinBlade || child.userData?.spinAxis === 'y') {
             this.spinBlades.add(child);
           }
           if ((child as THREE.Mesh).isMesh && child.userData?.nightGlow) {
@@ -936,6 +946,25 @@ export class EstateEngine {
     return null;
   }
 
+  private raycastPresetId(): string | null {
+    const presets = this.env.presetObjectsByMap[this.activeMap];
+    if (!presets || presets.length === 0) return null;
+    const visiblePresets = presets.filter((p) => p.visible);
+    if (visiblePresets.length === 0) return null;
+    this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+    const hits = this.raycaster.intersectObjects(visiblePresets, true);
+    for (const hit of hits) {
+      let cur: THREE.Object3D | null = hit.object;
+      while (cur) {
+        if (typeof cur.userData?.presetId === 'string' && cur.userData.presetId) {
+          return cur.userData.presetId;
+        }
+        cur = cur.parent;
+      }
+    }
+    return null;
+  }
+
   private handleQuickRotateAtCursor() {
     if (!this.buildConfig.active) return;
     if (this.buildConfig.mode === 'place' && this.buildConfig.selectedItemId) {
@@ -996,7 +1025,10 @@ export class EstateEngine {
         return;
       }
       const hoveredPlaced = this.raycastPlacedInstanceId();
-      this.renderer.domElement.style.cursor = hoveredPlaced ? 'pointer' : 'default';
+      const hoveredPreset =
+        this.buildConfig.mode === 'remove' ? this.raycastPresetId() : null;
+      this.renderer.domElement.style.cursor =
+        hoveredPlaced || hoveredPreset ? 'pointer' : 'default';
       return;
     }
 
@@ -1023,6 +1055,11 @@ export class EstateEngine {
         const instId = this.raycastPlacedInstanceId();
         if (instId) {
           this.callbacks.onRemovePlacedItem(instId);
+          return;
+        }
+        const presetId = this.raycastPresetId();
+        if (presetId) {
+          this.callbacks.onRemovePresetItem(presetId);
         }
         return;
       }
@@ -1669,9 +1706,14 @@ export class EstateEngine {
       }
     }
 
-    // Subtle windmill blade rotation on placed outdoor windmills
+    // Subtle windmill blade & vinyl platter rotation on placed items
     for (const blade of this.spinBlades) {
-      blade.rotation.z -= dt * 1.15;
+      if (blade.userData?.spinAxis === 'y') {
+        blade.rotation.y +=
+          dt * (typeof blade.userData?.orrerySpeed === 'number' ? blade.userData.orrerySpeed : 1.65);
+      } else {
+        blade.rotation.z -= dt * 1.15;
+      }
     }
 
     // Rising gift / friendship heart particles
